@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    text,
 )
 from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
 
@@ -124,6 +125,7 @@ class CostRecordModel(Base):
     event_id = Column(String(128), nullable=True)
     driver = Column(String(64), nullable=False)
     category = Column(String(32), nullable=False)  # infrastructure | labour | other
+    cost_basis = Column(String(24), nullable=False, default="measured")  # measured | allocated | estimated
     quantity = Column(Numeric(18, 6), nullable=False)
     unit_rate = Column(Numeric(18, 8), nullable=False)
     amount = Column(Numeric(18, 6), nullable=False)
@@ -153,6 +155,9 @@ class ROIEvaluationModel(Base):
     infrastructure_cost = Column(Numeric(18, 6), nullable=False)
     labour_cost = Column(Numeric(18, 6), nullable=False)
     other_cost = Column(Numeric(18, 6), nullable=False, default=0)
+    measured_cost = Column(Numeric(18, 6), nullable=False, default=0)
+    allocated_cost = Column(Numeric(18, 6), nullable=False, default=0)
+    estimated_cost = Column(Numeric(18, 6), nullable=False, default=0)
     total_cost = Column(Numeric(18, 6), nullable=False)
     business_value = Column(Numeric(18, 6), nullable=False)
     net_return = Column(Numeric(18, 6), nullable=False)
@@ -165,8 +170,26 @@ class ROIEvaluationModel(Base):
 
 
 def init_db() -> None:
-    """Create all database tables if they do not exist."""
+    """Create all database tables and apply safe column migrations for existing SQLite DBs."""
     Base.metadata.create_all(bind=engine)
+    if DATABASE_URL.startswith("sqlite"):
+        with engine.begin() as conn:
+            cost_cols = {
+                row[1] for row in conn.execute(text("PRAGMA table_info(cost_records)")).fetchall()
+            }
+            if "cost_basis" not in cost_cols:
+                conn.execute(
+                    text("ALTER TABLE cost_records ADD COLUMN cost_basis VARCHAR(24) NOT NULL DEFAULT 'measured'")
+                )
+
+            eval_cols = {
+                row[1] for row in conn.execute(text("PRAGMA table_info(roi_evaluations)")).fetchall()
+            }
+            for col in ("measured_cost", "allocated_cost", "estimated_cost"):
+                if col not in eval_cols:
+                    conn.execute(
+                        text(f"ALTER TABLE roi_evaluations ADD COLUMN {col} NUMERIC(18, 6) NOT NULL DEFAULT 0")
+                    )
 
 
 def get_db() -> Generator[Session, None, None]:

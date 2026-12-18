@@ -1,4 +1,4 @@
-"""Load industry configurations and synthetic multi-industry demo transactions."""
+"""Load industry configurations and synthetic multi-industry demo transactions using raw evidence."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
 
     now = datetime.now(timezone.utc)
     demo_cases: List[dict] = [
-        # 1. Chatbot - Success (resolved quickly via AI)
+        # 1. Chatbot - Success (raw HTTP 200 + resolved=True)
         {
             "tx": TransactionCreateRequest(
                 id="tx_chat_001",
@@ -68,12 +68,12 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="ai_response",
                     actor_type="ai",
                     usage={"input_token": 650, "output_token": 180, "api_request": 1},
-                    payload={"outcome_hint": "resolved", "answer": "Order #4821 is out for delivery."},
+                    payload={"http_status": 200, "resolved": True, "answer": "Order #4821 is out for delivery."},
                     timestamp=now - timedelta(days=2, hours=3, minutes=-1),
                 ),
             ],
         },
-        # 2. Chatbot - Looped ($10 penalty + high token/human escalation cost)
+        # 2. Chatbot - Looped (raw repeated identical queries + human escalation)
         {
             "tx": TransactionCreateRequest(
                 id="tx_chat_002",
@@ -100,7 +100,7 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="ai_response",
                     actor_type="ai",
                     usage={"input_token": 1400, "output_token": 420, "api_request": 3},
-                    payload={"query": "Cancel my subscription and refund"},
+                    payload={"query": "Cancel my subscription and refund", "http_status": 200},
                     timestamp=now - timedelta(days=2, hours=1, minutes=-1),
                 ),
                 EventIngestRequest(
@@ -109,7 +109,7 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="ai_response",
                     actor_type="ai",
                     usage={"input_token": 1800, "output_token": 450, "api_request": 3},
-                    payload={"query": "Cancel my subscription and refund"},
+                    payload={"query": "Cancel my subscription and refund", "http_status": 200},
                     timestamp=now - timedelta(days=2, hours=1, minutes=-2),
                 ),
                 EventIngestRequest(
@@ -118,12 +118,12 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="human_escalation",
                     actor_type="human",
                     usage={"human_hour": 0.15},
-                    payload={"reason": "Customer stuck in loop"},
+                    payload={"reason": "Customer stuck in loop", "is_estimated": True},
                     timestamp=now - timedelta(days=2, hours=1, minutes=-5),
                 ),
             ],
         },
-        # 3. Chatbot - Wrong outcome
+        # 3. Chatbot - Wrong outcome (raw QA failure / correction requested)
         {
             "tx": TransactionCreateRequest(
                 id="tx_chat_003",
@@ -142,12 +142,17 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="ai_response",
                     actor_type="ai",
                     usage={"input_token": 900, "output_token": 300, "api_request": 2},
-                    payload={"outcome_hint": "wrong_outcome", "note": "Gave outdated return window"},
+                    payload={
+                        "http_status": 200,
+                        "qa_passed": False,
+                        "correction_requested": True,
+                        "note": "Gave outdated return window",
+                    },
                     timestamp=now - timedelta(days=1, hours=6),
                 ),
             ],
         },
-        # 4. Chatbot - Errored
+        # 4. Chatbot - Errored (raw HTTP 504 timeout)
         {
             "tx": TransactionCreateRequest(
                 id="tx_chat_004",
@@ -166,12 +171,12 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="error",
                     actor_type="system",
                     usage={"api_request": 4, "compute_second": 12},
-                    payload={"error": "Upstream order API 504 timeout"},
+                    payload={"http_status": 504, "error": "Upstream order API 504 timeout"},
                     timestamp=now - timedelta(days=1, hours=4),
                 ),
             ],
         },
-        # 5. Chatbot - No Answer
+        # 5. Chatbot - No Answer (raw customer message + abandoned=True, no response event)
         {
             "tx": TransactionCreateRequest(
                 id="tx_chat_005",
@@ -190,7 +195,7 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="user_message",
                     actor_type="customer",
                     usage={"api_request": 1},
-                    payload={"query": "Can I split payment across two cards?", "outcome_hint": "no_answer"},
+                    payload={"query": "Can I split payment across two cards?", "abandoned": True},
                     timestamp=now - timedelta(days=1, hours=2),
                 ),
             ],
@@ -214,7 +219,7 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="fulfillment",
                     actor_type="system",
                     usage={"api_request": 3, "compute_second": 4},
-                    payload={"outcome_hint": "completed", "sku": "SKU-991"},
+                    payload={"http_status": 200, "completed": True, "sku": "SKU-991"},
                     timestamp=now - timedelta(days=1, hours=1),
                 ),
             ],
@@ -238,7 +243,7 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="error",
                     actor_type="system",
                     usage={"api_request": 5, "compute_second": 8},
-                    payload={"error": "Payment gateway timeout"},
+                    payload={"http_status": 502, "error": "Payment gateway timeout"},
                     timestamp=now - timedelta(hours=18),
                 ),
             ],
@@ -262,12 +267,12 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="decision",
                     actor_type="human",
                     usage={"adjuster_hour": 0.4, "api_request": 4},
-                    payload={"outcome_hint": "approved", "claim_id": "CLM-7741"},
+                    payload={"approved": True, "claim_id": "CLM-7741"},
                     timestamp=now - timedelta(hours=12),
                 ),
             ],
         },
-        # 9. Insurance - Misrouted / Wrong Claim
+        # 9. Insurance - Misrouted / Wrong Claim (raw expected_department != actual_department)
         {
             "tx": TransactionCreateRequest(
                 id="tx_ins_002",
@@ -286,12 +291,16 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="decision",
                     actor_type="ai",
                     usage={"input_token": 2200, "output_token": 500, "adjuster_hour": 0.25},
-                    payload={"outcome_hint": "misrouted", "note": "Routed auto claim to property queue"},
+                    payload={
+                        "misrouted": True,
+                        "expected_department": "auto_claims",
+                        "actual_department": "property_claims",
+                    },
                     timestamp=now - timedelta(hours=8),
                 ),
             ],
         },
-        # 10. Healthcare - Appointment Triage Success
+        # 10. Healthcare - Appointment Scheduling Success
         {
             "tx": TransactionCreateRequest(
                 id="tx_med_001",
@@ -310,8 +319,32 @@ def seed_demo_transactions(db: Session, organization_id: str = "default-org") ->
                     event_type="fulfillment",
                     actor_type="human",
                     usage={"clinician_hour": 0.1, "api_request": 2},
-                    payload={"outcome_hint": "completed", "department": "Cardiology"},
+                    payload={"completed": True, "department": "Cardiology"},
                     timestamp=now - timedelta(hours=4),
+                ),
+            ],
+        },
+        # 11. Healthcare - Prior Authorization Errored (raw timeout > 90s)
+        {
+            "tx": TransactionCreateRequest(
+                id="tx_med_002",
+                organization_id=organization_id,
+                journey_id="jrn_patient_402",
+                industry="healthcare",
+                transaction_type="prior_authorization",
+                channel="ehr_gateway",
+                team="care_coordination",
+                started_at=now - timedelta(hours=2),
+            ),
+            "events": [
+                EventIngestRequest(
+                    transaction_id="tx_med_002",
+                    idempotency_key="demo_med_002_e1",
+                    event_type="api_call",
+                    actor_type="system",
+                    usage={"api_request": 6, "clinician_hour": 0.05},
+                    payload={"duration_seconds": 145, "http_status": 504},
+                    timestamp=now - timedelta(hours=2),
                 ),
             ],
         },

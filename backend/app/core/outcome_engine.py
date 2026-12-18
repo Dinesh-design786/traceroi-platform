@@ -1,4 +1,4 @@
-"""Hybrid Outcome Classification Engine: deterministic rules + optional LLM + human review queue."""
+"""Hybrid Outcome Classification Engine: raw evidence rules + optional LLM + human review queue."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ import httpx
 
 from app.schemas import IndustryConfigSchema, OutcomeClass
 
+RESPONSE_EVENT_TYPES = {"ai_response", "agent_response", "response", "decision", "fulfillment"}
+
 
 @dataclass
 class ClassificationResult:
@@ -22,35 +24,98 @@ class ClassificationResult:
     evidence: Dict[str, Any]
 
 
-def _extract_signals(events: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Extract normalized signals from transaction events for rule evaluation."""
+def _extract_raw_evidence(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Extract objective raw operational signals from transaction events."""
     event_types: List[str] = []
     prompts_or_queries: List[str] = []
     flags: List[str] = []
+    http_errors: List[int] = []
     has_response = False
+    empty_response = False
     response_count = 0
+    max_duration = 0.0
+    max_retries = 0
+    validation_mismatches: List[str] = []
+    abandoned = False
+    explicit_resolved = False
 
     for ev in events:
         etype = str(ev.get("event_type", "")).lower()
         event_types.append(etype)
         payload = ev.get("payload") or {}
 
-        if etype in {"ai_response", "agent_response", "response", "decision", "fulfillment"}:
+        if etype in RESPONSE_EVENT_TYPES:
             has_response = True
             response_count += 1
+            if "answer" in payload and str(payload.get("answer") or "").strip() == "":
+                empty_response = True
+            if "response_text" in payload and str(payload.get("response_text") or "").strip() == "":
+                empty_response = True
 
-        for key in ("query", "prompt", "message", "intent", "action"):
+        # HTTP / system status codes
+        status_code = payload.get("http_status") or payload.get("status_code")
+        if isinstance(status_code, (int, float)) and int(status_code) >= 500:
+            http_errors.append(int(status_code))
+
+        if payload.get("error") or payload.get("exception"):
+            flags.append("error")
+
+        # Duration / timeout
+        dur = payload.get("duration_seconds")
+        if isinstance(dur, (int, float)):
+            max_duration = max(max_duration, float(dur))
+
+        # Retries
+        retries = payload.get("retry_count")
+        if isinstance(retries, (int, float)):
+            max_retries = max(max_retries, int(retries))
+
+        # Repeated customer queries / intents
+        for key in ("query", "prompt", "message", "intent"):
             val = payload.get(key)
             if isinstance(val, str) and val.strip():
                 prompts_or_queries.append(val.strip().lower())
 
-        for key in ("outcome_hint", "status", "flag", "result"):
+        # Objective wrong-outcome evidence
+        if payload.get("misrouted") is True or payload.get("correction_requested") is True or payload.get("reopened") is True:
+            validation_mismatches.append("misrouted_or_reopened")
+        if payload.get("qa_passed") is False:
+            validation_mismatches.append("qa_failed")
+        if (
+            payload.get("expected_action")
+            and payload.get("actual_action")
+            and payload.get("expected_action") != payload.get("actual_action")
+        ):
+            validation_mismatches.append(
+                f"expected:{payload.get('expected_action')}!=actual:{payload.get('actual_action')}"
+            )
+        if (
+            payload.get("expected_department")
+            and payload.get("actual_department")
+            and payload.get("expected_department") != payload.get("actual_department")
+        ):
+            validation_mismatches.append(
+                f"expected_dept:{payload.get('expected_department')}!=actual:{payload.get('actual_department')}"
+            )
+
+        # Objective abandonment / no-answer evidence
+        if payload.get("abandoned") is True or payload.get("unanswered") is True:
+            abandoned = True
+
+        # Objective completion evidence
+        if (
+            payload.get("resolved") is True
+            or payload.get("completed") is True
+            or payload.get("approved") is True
+            or (isinstance(status_code, (int, float)) and 200 <= int(status_code) < 400 and etype in RESPONSE_EVENT_TYPES)
+        ):
+            explicit_resolved = True
+
+        # Optional secondary string flags
+        for key in ("status", "flag", "result", "outcome_hint"):
             val = payload.get(key)
             if isinstance(val, str) and val.strip():
                 flags.append(val.strip().lower())
-
-        if payload.get("error") or payload.get("exception"):
-            flags.append("error")
 
     repeat_counts = Counter(prompts_or_queries)
     max_repeats = max(repeat_counts.values(), default=0)
@@ -58,10 +123,17 @@ def _extract_signals(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "event_types": event_types,
         "flags": flags,
+        "http_errors": http_errors,
+        "max_duration": max_duration,
+        "max_retries": max_retries,
         "max_repeats": max_repeats,
         "repeat_counts": dict(repeat_counts),
+        "validation_mismatches": validation_mismatches,
+        "abandoned": abandoned,
+        "empty_response": empty_response,
         "has_response": has_response,
         "response_count": response_count,
+        "explicit_resolved": explicit_resolved,
         "event_count": len(events),
     }
 
@@ -122,69 +194,89 @@ def classify_transaction_outcome(
     config: IndustryConfigSchema,
     transaction_metadata: Optional[Dict[str, Any]] = None,
 ) -> ClassificationResult:
-    """Classify a transaction into one of the five canonical outcomes using configured rules."""
+    """Classify a transaction from raw operational evidence using configured policy rules."""
     rules = config.rules
-    signals = _extract_signals(events)
+    signals = _extract_raw_evidence(events)
     meta = transaction_metadata or {}
-    meta_hint = str(meta.get("outcome_hint", "")).lower().strip()
     all_flags = set(signals["flags"])
-    if meta_hint:
-        all_flags.add(meta_hint)
+    if isinstance(meta.get("outcome_hint"), str) and meta["outcome_hint"].strip():
+        all_flags.add(meta["outcome_hint"].strip().lower())
     event_types = set(signals["event_types"])
 
-    # 1. Errored: explicit error/exception/timeout events or flags
-    if event_types.intersection(set(rules.error_event_types)) or "error" in all_flags or "errored" in all_flags:
+    # 1. Errored: HTTP 5xx, error/exception/timeout event, or duration > configured timeout
+    if (
+        signals["http_errors"]
+        or event_types.intersection(set(rules.error_event_types))
+        or signals["max_duration"] > float(rules.timeout_seconds)
+        or "error" in all_flags
+        or "errored" in all_flags
+    ):
         return ClassificationResult(
             outcome=OutcomeClass.ERRORED,
             method="rules",
-            confidence=0.96,
+            confidence=0.97,
             needs_review=False,
-            evidence={"matched_rule": "error_event_or_flag", "signals": signals},
+            evidence={"matched_rule": "raw_error_or_timeout_evidence", "signals": signals},
         )
 
-    # 2. Looped: repeated identical queries/intents >= configured threshold or explicit looped flag
-    if signals["max_repeats"] >= rules.max_repeated_responses or "looped" in all_flags or "loop_detected" in all_flags:
+    # 2. Looped: repeated identical queries/intents or retry count >= configured threshold
+    if (
+        signals["max_repeats"] >= rules.max_repeated_responses
+        or signals["max_retries"] >= rules.max_repeated_responses
+        or "looped" in all_flags
+        or "loop_detected" in all_flags
+    ):
         return ClassificationResult(
             outcome=OutcomeClass.LOOPED,
             method="rules",
-            confidence=0.94,
+            confidence=0.95,
             needs_review=False,
             evidence={
-                "matched_rule": "max_repeated_responses",
+                "matched_rule": "raw_repeat_or_retry_threshold",
                 "threshold": rules.max_repeated_responses,
                 "max_repeats": signals["max_repeats"],
+                "max_retries": signals["max_retries"],
                 "signals": signals,
             },
         )
 
-    # 3. Wrong: explicit wrong/incorrect/rejected/misrouted signals
-    if all_flags.intersection(set(rules.wrong_flags)) or "wrong" in all_flags:
+    # 3. Wrong: validation mismatch, misrouting, QA failure, or wrong flags
+    if signals["validation_mismatches"] or all_flags.intersection(set(rules.wrong_flags)) or "wrong" in all_flags:
         return ClassificationResult(
             outcome=OutcomeClass.WRONG,
             method="rules",
-            confidence=0.92,
+            confidence=0.93,
             needs_review=False,
-            evidence={"matched_rule": "wrong_outcome_flag", "flags": sorted(all_flags), "signals": signals},
+            evidence={
+                "matched_rule": "raw_validation_or_misroute_evidence",
+                "mismatches": signals["validation_mismatches"],
+                "signals": signals,
+            },
         )
 
-    # 4. No answer: no response produced or explicit abandoned/no_answer flag
-    if all_flags.intersection(set(rules.no_answer_flags)) or (signals["event_count"] > 0 and not signals["has_response"] and not all_flags.intersection(set(rules.success_flags))):
+    # 4. No answer: abandoned, empty response, or no response event produced
+    if (
+        signals["abandoned"]
+        or signals["empty_response"]
+        or all_flags.intersection(set(rules.no_answer_flags))
+        or (signals["event_count"] > 0 and not signals["has_response"] and not signals["explicit_resolved"])
+    ):
         return ClassificationResult(
             outcome=OutcomeClass.NO_ANSWER,
             method="rules",
-            confidence=0.88,
+            confidence=0.90,
             needs_review=False,
-            evidence={"matched_rule": "no_response_or_abandoned", "signals": signals},
+            evidence={"matched_rule": "raw_missing_or_abandoned_response", "signals": signals},
         )
 
-    # 5. Success: explicit success flag or healthy response without errors/loops
-    if all_flags.intersection(set(rules.success_flags)) or "success" in all_flags:
+    # 5. Success: explicit resolution/HTTP 2xx completion or configured success flags
+    if signals["explicit_resolved"] or all_flags.intersection(set(rules.success_flags)) or "success" in all_flags:
         return ClassificationResult(
             outcome=OutcomeClass.SUCCESS,
             method="rules",
-            confidence=0.95,
+            confidence=0.96,
             needs_review=False,
-            evidence={"matched_rule": "success_flag", "flags": sorted(all_flags), "signals": signals},
+            evidence={"matched_rule": "raw_completion_evidence", "signals": signals},
         )
 
     # 6. Ambiguous: try optional Groq LLM, otherwise low-confidence fallback queued for human review

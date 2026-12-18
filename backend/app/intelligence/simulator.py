@@ -120,10 +120,13 @@ def run_what_if_simulation(db: Session, req: SimulationRequest) -> Dict[str, Any
             "roi_pct": float(proj_roi) if proj_roi is not None else None,
         },
         "delta": {
+            "actual_realized_savings": None,
+            "actual_realized_savings_label": "Not measured — simulation only.",
+            "savings_classification": "projected_scenario_estimate_not_actual",
             "sample_cost_savings": float(round(sample_cost_savings, 4)),
             "sample_net_return_lift": float(round(sample_net_lift, 4)),
             "projected_monthly_lift": float(round(monthly_savings, 2)),
             "projected_annual_lift": float(round(annualized_savings, 2)),
         },
-        "note": "Scenario estimates assume equivalent outcome quality and exclude implementation costs.",
+        "note": "Projected scenario estimates only. Actual realized savings: Not measured — simulation only.",
     }

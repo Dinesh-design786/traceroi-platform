@@ -3,62 +3,67 @@
 **Before recording:**
 1. Start the backend: `cd backend && uvicorn app.main:app --reload --port 8000`
 2. Start the frontend: `cd frontend && npm run dev`
-3. Open `http://localhost:3000` in your browser (full-screen or clean 16:9 window).
-4. Keep a terminal tab ready if you want to show `pytest -v` passing.
+3. Open `http://localhost:3000` in your browser (16:9 window).
+4. Optional: keep a terminal ready to show `pytest -v` passing.
 
 ---
 
-## 0:00 – 0:30 | The Problem & Executive Dashboard
+## 0:00 – 0:30 | Problem & Executive Dashboard (Multi-Dimensional Aggregation)
 - **Screen:** **Executive Dashboard** (`http://localhost:3000`)
-- **Action:** Point to the 5 KPI cards (**Total Transactions**, **Total Cost**, **Business Value**, **Net Return**, **Overall ROI**) and the **Outcome Distribution** bars.
+- **Action:**
+  1. Point to the 5 KPI cards (**Total Transactions**, **Total Cost**, **Business Value**, **Net Return**, **Overall ROI** = `Sum(Net) / Sum(Cost)`).
+  2. Switch the **Group by** dropdown across **Industry**, **Channel**, **Team**, **Journey**, and **Date** (`time`).
 - **Narration:**
-  > "Organizations track cloud and labour costs at the team level, but they don't know the financial return of an individual transaction. A successful interaction might generate $20 in value, while a looped chatbot conversation or misrouted insurance claim destroys $10 to $45 plus wasted compute and human escalation time. TraceROI solves this by attributing cost, classifying outcomes, and computing ROI per transaction—and aggregating it by industry, channel, team, journey, and time."
+  > "Organizations track cloud and labour costs at the team level, but can't see the financial return of individual transactions. TraceROI evaluates every transaction, attributes infrastructure and labour costs, classifies outcomes, and computes true aggregate ROI—summed net return divided by summed cost—grouped by journey, channel, team, industry, or time period."
 
 ---
 
-## 0:30 – 1:30 | Live Ingestion & Transaction Digital Twin
+## 0:30 – 1:30 | Raw-Evidence Ingestion & Transaction Digital Twin
 - **Screen:** Click **Transactions & Twin** (`/transactions`).
 - **Action:**
   1. Click **Ingest Live Transaction**.
-  2. Select `chatbot`, type `order_query`, outcome signal `looped` (or `resolved`), tokens `1500`, human hours `0.1`, and click **Ingest & Evaluate**.
-  3. Click the newly created transaction in the left list to open its **Transaction Digital Twin** on the right.
+  2. Choose **Raw Evidence Scenario** → `Repeated query loop (3x)` (note: no manual outcome label is sent; the backend infers `looped` from 3 repeated raw events).
+  3. Click **Ingest & Evaluate**, then inspect the **Transaction Digital Twin** on the right.
+  4. Point to the **Explainable Cost Ledger** showing `Measured`, `Allocated` (shared overhead), and `Estimated` cost badges.
 - **Narration:**
-  > "Here in Transactions & Twin, every request is tracked with a unique transaction ID, journey ID, and idempotency key so duplicate events never create duplicate charges. Let's ingest a live transaction right now. As soon as it's submitted, TraceROI evaluates it and builds its Digital Twin—showing the exact event timeline, the classification method and confidence, and the Explainable Cost Ledger with line-by-line provenance for every token, API call, and human minute."
+  > "In Transactions & Twin, every event is ingested with an idempotency key so duplicate events never create duplicate charges. When we submit raw events—like three repeated customer queries—the engine automatically classifies the outcome from raw evidence rather than a manual label. In the Digital Twin, the Explainable Cost Ledger separates measured usage, allocated shared infrastructure, and estimated costs with line-by-line provenance."
 
 ---
 
-## 1:30 – 2:30 | Five Outcome Classes & Financial Calculation Contract
+## 1:30 – 2:30 | Same Engine Across Chatbot, Insurance & Healthcare
 - **Screen:** Still on **Transactions & Twin** (`/transactions`).
 - **Action:**
-  1. Filter by **Chatbot** and click through `tx_chat_001` (`success`), `tx_chat_002` (`looped`), `tx_chat_003` (`wrong`), `tx_chat_004` (`errored`), and `tx_chat_005` (`no_answer`).
-  2. Show how `tx_chat_002` (`looped`) has repeated queries + human escalation cost, resulting in a negative net return and negative ROI.
-  3. Briefly point out the **Human Review Override** buttons at the bottom of the Digital Twin.
+  1. Click `tx_chat_001` (`success`), `tx_chat_002` (`looped` with `estimated` human escalation + `allocated` overhead), `tx_chat_003` (`wrong` QA failure), `tx_chat_004` (`errored` HTTP 504), `tx_chat_005` (`no_answer` abandoned).
+  2. Click **Ingest Live Transaction**, switch **Industry** to `insurance`, **Type** to `claim_triage`, **Raw Evidence Scenario** to `Misrouted / QA failed`, and click **Ingest & Evaluate** — proving a newly ingested insurance transaction runs on the exact same engine as chatbot transactions.
+  3. Switch filter to **Healthcare** (`tx_med_001` completed, `tx_med_002` prior-auth timeout).
+  4. Click a **Human Review Override** button on one transaction to show append-only revision without double-counting costs.
 - **Narration:**
-  > "TraceROI classifies every transaction into five canonical outcomes: success, wrong, looped, errored, and no answer. For example, this looped chatbot transaction triggered our repeated-response rule and escalated to a human agent, combining a $10 business penalty with token and labour costs. If any case is ambiguous, it's queued for human review, and overriding it appends a new immutable evaluation record without erasing history."
+  > "Now let's ingest a brand-new insurance claim triage transaction with misrouting evidence—it runs through the exact same evaluation engine as our chatbot transactions, alongside healthcare. And when an analyst revises an evaluation via human review, TraceROI appends an immutable audit record while preventing duplicate cost counting in aggregations."
 
 ---
 
-## 2:30 – 3:30 | Industry-Agnostic Configuration Studio (Zero Code Changes)
-- **Screen:** Click **Configuration Studio** (`/configurations`).
+## 2:30 – 3:30 | Immutable Versioning & Historical Comparison
+- **Screen:** Click **Configuration Studio** (`/configurations`), then **Transactions & Twin** (`/transactions`).
 - **Action:**
-  1. Click **chatbot**, then **insurance**, then **healthcare** to show how different `outcome_values`, `cost_drivers` (`adjuster_hour`, `clinician_hour`), and `rules` are defined purely in JSON.
-  2. Change a value (e.g., `outcome_values.success` in `chatbot` from `20` to `25`), set **New Version** to `1.1.0`, and click **Publish New Version**.
+  1. In **Configuration Studio**, select **Chatbot**, edit `Success Value` from `20` to `25`, keep the auto-suggested version (`1.0.1`), and click **Publish New Version**. Note that `1.0.0` remains `PUBLISHED` (immutable).
+  2. Go to **Transactions & Twin**, ingest a new `chatbot` transaction (`Healthy completion (HTTP 200)`), and compare its `Policy v1.0.1` evaluation (`+$25` value) against historical `tx_chat_001` (which still preserves `Policy v1.0.0` and `+$20` value).
 - **Narration:**
-  > "The key requirement is that the engine must be industry-agnostic. In Configuration Studio, every industry—chatbot, e-commerce, insurance, healthcare, supply chain—defines its own transaction types, cost drivers, outcome values, and rules as versioned JSON policies. I can publish version 1.1.0 right here with zero code changes, while historical evaluations remain tied to the exact policy version active at the time."
+  > "In Configuration Studio, admins configure transaction types, outcome categories, classification rules, cost drivers, and penalty values with zero code changes. After publishing version 1.0.1, a newly evaluated chatbot transaction uses v1.0.1, while historical tx_chat_001 preserves v1.0.0 untouched."
 
 ---
 
-## 3:30 – 4:30 | Financial Leakage Detector & What-If Simulator
+## 3:30 – 4:30 | Financial Leakage & What-If Simulator (Projected vs. Actual)
 - **Screen:** Click **Leakage & Simulator** (`/simulations`).
 - **Action:**
-  1. Point to the **Prioritized Financial Leakage Clusters** table ranked by `Leakage Impact`.
-  2. In **Scenario Controls**, drag **Looped Failure Reduction** to `70%`, **Cache & Model Routing Cost Cut** to `30%`, set **Monthly Transaction Volume** to `10000`, and click **Run What-If Simulation**.
+  1. Point to the **Prioritized Financial Leakage Clusters** ranked by loss.
+  2. Adjust **Looped Failure Reduction** (`70%`), **Cache & Model Routing Cost Cut** (`30%`), and **Monthly Transaction Volume** (`10000`), then click **Run What-If Simulation**.
+  3. Highlight **Actual Realized Savings: "Not measured — simulation only."** vs. **Projected Monthly/Annual Net Lift**.
 - **Narration:**
-  > "Calculating ROI is only half the story—we also need to stop losing money. The Financial Leakage Detector clusters recurring failures and ranks them by cumulative financial impact, recommending safeguards like semantic caching and loop circuit breakers. In the What-If Simulator, we can model reducing looped failures by 70% and cutting infrastructure cost by 30% across 10,000 monthly transactions—immediately projecting the baseline vs. optimized ROI and annualized net lift."
+  > "The Leakage Detector ranks recurring value-destroying patterns and recommends safeguards. In the What-If Simulator, we model reducing loops by 70% and cutting infrastructure cost by 30%. TraceROI explicitly labels Actual Realized Savings as 'Not measured — simulation only.' so projected scenario estimates are never confused with verified savings."
 
 ---
 
-## 4:30 – 5:00 | Wrap-Up, Limitations & Next Steps
-- **Screen:** Switch back to **Executive Dashboard** (`/`) (or show `pytest -v` in terminal).
+## 4:30 – 5:00 | Wrap-Up, Tests & Next Steps
+- **Screen:** Return to **Executive Dashboard** (`/`) or show `pytest -v`.
 - **Narration:**
-  > "To summarize: TraceROI delivers end-to-end transaction tracking, idempotent ingestion, hybrid outcome classification, deterministic decimal cost attribution, multi-industry versioned configuration, and leakage simulation in one modular platform. Today's prototype runs on synthetic transactions and illustrative rates; moving to production involves reconciling allocated costs against real cloud and payroll billing, validating evaluator accuracy on labelled data, and rolling out automated circuit breakers under human-approval guardrails. Thank you."
+  > "TraceROI proves that one configuration-driven engine can measure transaction economics across industries with deterministic decimal math, idempotent ingestion, and immutable versioning. Next steps for production include reconciling allocated costs against real billing data and running controlled rollout trials. Thank you."

@@ -97,10 +97,18 @@ export default function ConfigurationStudio() {
   }
 
   async function loadConfigs(preserveSelection = false) {
-    const res = await apiFetch<{ configurations: ConfigRecord[] }>("/api/v1/configurations");
-    setConfigs(res.configurations);
-    if (res.configurations.length > 0 && (!preserveSelection || !selectedId)) {
-      selectConfig(res.configurations[0]);
+    try {
+      const res = await apiFetch<{ configurations: ConfigRecord[] }>("/api/v1/configurations");
+      setConfigs(res.configurations);
+      if (res.configurations.length > 0 && (!preserveSelection || !selectedId)) {
+        selectConfig(res.configurations[0]);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `Backend unreachable or error: ${err.message}. Ensure FastAPI is running on port 8000.`
+          : "Failed to load configurations"
+      );
     }
   }
 

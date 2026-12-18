@@ -47,9 +47,14 @@ class IndustryConfigSchema(BaseModel):
     version: str = Field(..., min_length=1, max_length=32)
     currency: str = Field(default="USD", min_length=3, max_length=8)
     transaction_types: List[str] = Field(..., min_length=1)
+    outcome_categories: List[str] = Field(
+        default_factory=lambda: ["success", "wrong", "looped", "errored", "no_answer"]
+    )
     outcome_values: OutcomeValuesSchema
     cost_drivers: Dict[str, Decimal] = Field(..., min_length=1)
     driver_categories: Dict[str, str] = Field(default_factory=dict)
+    allocated_drivers: List[str] = Field(default_factory=lambda: ["shared_overhead"])
+    estimated_drivers: List[str] = Field(default_factory=list)
     shared_overhead_per_tx: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
     rules: RulesSchema = Field(default_factory=RulesSchema)
     guardrails: GuardrailsSchema = Field(default_factory=GuardrailsSchema)
@@ -127,6 +132,7 @@ class CostRecordResponse(BaseModel):
     id: str
     driver: str
     category: str
+    cost_basis: str = "measured"
     quantity: float
     unit_rate: float
     amount: float

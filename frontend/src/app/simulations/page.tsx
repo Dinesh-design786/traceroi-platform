@@ -26,6 +26,9 @@ interface SimulationResponse {
   baseline: { transactions: number; total_cost: number; total_net_return: number; roi_pct: number | null };
   projected: { transactions: number; total_cost: number; total_net_return: number; roi_pct: number | null };
   delta: {
+    actual_realized_savings: number | null;
+    actual_realized_savings_label?: string;
+    savings_classification: string;
     sample_cost_savings: number;
     sample_net_return_lift: number;
     projected_monthly_lift: number;
@@ -43,27 +46,37 @@ export default function LeakageAndSimulatorPage() {
   const [wrongReduction, setWrongReduction] = useState<number>(30);
   const [cacheCostCut, setCacheCostCut] = useState<number>(25);
   const [monthlyVolume, setMonthlyVolume] = useState<number>(10000);
+  const [error, setError] = useState<string | null>(null);
 
   async function loadLeakage() {
-    const params = new URLSearchParams();
-    if (industry) params.set("industry", industry);
-    const res = await apiFetch<LeakageResponse>(`/api/v1/analytics/leakage?${params.toString()}`);
-    setLeakage(res);
+    try {
+      const params = new URLSearchParams();
+      if (industry) params.set("industry", industry);
+      const res = await apiFetch<LeakageResponse>(`/api/v1/analytics/leakage?${params.toString()}`);
+      setLeakage(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load leakage data");
+    }
   }
 
   async function runSimulation() {
-    const res = await apiFetch<SimulationResponse>("/api/v1/simulations", {
-      method: "POST",
-      body: JSON.stringify({
-        organization_id: "default-org",
-        industry: industry || null,
-        loop_reduction_pct: loopReduction,
-        wrong_reduction_pct: wrongReduction,
-        cache_hit_cost_reduction_pct: cacheCostCut,
-        monthly_transaction_volume: monthlyVolume,
-      }),
-    });
-    setSim(res);
+    setError(null);
+    try {
+      const res = await apiFetch<SimulationResponse>("/api/v1/simulations", {
+        method: "POST",
+        body: JSON.stringify({
+          organization_id: "default-org",
+          industry: industry || null,
+          loop_reduction_pct: loopReduction,
+          wrong_reduction_pct: wrongReduction,
+          cache_hit_cost_reduction_pct: cacheCostCut,
+          monthly_transaction_volume: monthlyVolume,
+        }),
+      });
+      setSim(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to run simulation");
+    }
   }
 
   useEffect(() => {
@@ -94,6 +107,12 @@ export default function LeakageAndSimulatorPage() {
           <option value="healthcare">Healthcare</option>
         </select>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Backend unreachable or error: {error}. Ensure FastAPI is running on port 8000.
+        </div>
+      )}
 
       {/* Leakage Clusters */}
       <div className="rounded-xl bg-white border border-slate-200 shadow-sm p-5">
@@ -250,7 +269,13 @@ export default function LeakageAndSimulatorPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-800 pt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-800 pt-4">
+            <div>
+              <div className="text-xs text-slate-400">Actual Realized Savings</div>
+              <div className="text-sm font-semibold text-amber-300 mt-2">
+                {sim?.delta.actual_realized_savings_label ?? "Not measured — simulation only."}
+              </div>
+            </div>
             <div>
               <div className="text-xs text-slate-400">Projected Monthly Net Lift</div>
               <div className="text-3xl font-bold text-emerald-400 mt-1">

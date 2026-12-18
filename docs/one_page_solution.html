@@ -4,64 +4,64 @@
   <meta charset="UTF-8" />
   <title>TraceROI — 1-Page Solution Approach</title>
   <style>
-    @page { size: A4; margin: 12mm 14mm; }
+    @page { size: A4; margin: 10mm 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: #0f172a;
-      font-size: 9.2pt;
-      line-height: 1.35;
+      font-size: 8.8pt;
+      line-height: 1.32;
       max-width: 210mm;
       margin: 0 auto;
-      padding: 10mm 12mm;
+      padding: 8mm 10mm;
     }
     header {
       border-bottom: 2px solid #1e1b4b;
-      padding-bottom: 6px;
-      margin-bottom: 8px;
+      padding-bottom: 5px;
+      margin-bottom: 7px;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
     }
-    h1 { font-size: 16pt; color: #1e1b4b; letter-spacing: -0.3px; }
-    .subtitle { font-size: 9pt; color: #475569; margin-top: 2px; }
-    .meta { font-size: 8pt; color: #64748b; text-align: right; }
+    h1 { font-size: 15pt; color: #1e1b4b; letter-spacing: -0.3px; }
+    .subtitle { font-size: 8.6pt; color: #475569; margin-top: 1px; }
+    .meta { font-size: 7.8pt; color: #64748b; text-align: right; }
     h2 {
-      font-size: 10pt;
+      font-size: 9.5pt;
       color: #1e1b4b;
       text-transform: uppercase;
       letter-spacing: 0.4px;
-      margin: 8px 0 4px 0;
+      margin: 7px 0 3px 0;
       border-left: 3px solid #4f46e5;
       padding-left: 6px;
     }
     p { margin-bottom: 4px; color: #1e293b; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 5px;
-      padding: 7px 9px;
+      padding: 6px 8px;
     }
-    table { width: 100%; border-collapse: collapse; margin: 4px 0 6px 0; font-size: 8.5pt; }
-    th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; }
+    table { width: 100%; border-collapse: collapse; margin: 3px 0 5px 0; font-size: 8.2pt; }
+    th, td { border: 1px solid #cbd5e1; padding: 3.5px 5px; text-align: left; }
     th { background: #1e1b4b; color: #ffffff; font-weight: 600; }
     .formula {
       background: #eef2ff;
       border: 1px solid #c7d2fe;
       border-radius: 4px;
-      padding: 5px 8px;
+      padding: 4px 7px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 8.4pt;
-      margin: 4px 0;
+      font-size: 8pt;
+      margin: 3px 0;
     }
-    ul { padding-left: 15px; margin-bottom: 4px; }
-    li { margin-bottom: 2px; }
+    ul { padding-left: 14px; margin-bottom: 3px; }
+    li { margin-bottom: 1.5px; }
     footer {
-      margin-top: 8px;
-      padding-top: 5px;
+      margin-top: 6px;
+      padding-top: 4px;
       border-top: 1px solid #cbd5e1;
-      font-size: 7.8pt;
+      font-size: 7.5pt;
       color: #64748b;
       display: flex;
       justify-content: space-between;
@@ -82,102 +82,102 @@
 
   <h2>1. Problem &amp; Core Approach</h2>
   <p>
-    Organizations track infrastructure and labour costs at the team or system level, but cannot attribute costs, outcome quality, or business impact to individual transactions. <strong>TraceROI</strong> solves this with a single, industry-agnostic core engine driven by <strong>versioned JSON policies</strong>—enabling e-commerce, insurance, healthcare, supply chain, chatbot, and voice operations to run on the same backend without code changes.
+    Organizations track infrastructure and labour costs at the team or system level, but cannot attribute costs, outcome quality, or business impact to individual transactions. <strong>TraceROI</strong> solves this with a single, industry-agnostic core engine driven by <strong>immutable, versioned JSON policies</strong>—defining configurable <strong>transaction types, outcome categories, classification rules, cost drivers, and penalty values</strong> so chatbot, insurance, healthcare, e-commerce, and supply chain operations run on the same backend without code changes.
   </p>
 
-  <h2>2. Four-Engine System Architecture</h2>
+  <h2>2. Four-Engine Architecture &amp; Cost Allocation Methodology</h2>
   <div class="grid-2">
     <div class="box">
-      <strong>1) Observation &amp; Ingestion Engine</strong>
+      <strong>1) Observation &amp; Idempotent Ingestion</strong>
       <ul>
-        <li>Assigns a unique <code>transaction_id</code> and <code>journey_id</code> across digital (API, LLM, DB) and human workflow events.</li>
-        <li>Enforces <code>idempotency_key</code> deduplication so retries never double-count costs.</li>
+        <li>Tracks <code>transaction_id</code>, <code>journey_id</code>, channel, team, and timestamps across API, batch, and CSV events.</li>
+        <li>Enforces <code>idempotency_key</code> deduplication so duplicate delivery never creates duplicate charges, while genuine repeated consumption is counted.</li>
       </ul>
-      <strong>2) Evaluation &amp; Cost Attribution Engine</strong>
+      <strong>2) Raw-Evidence Classification &amp; Cost Allocation</strong>
       <ul>
-        <li><strong>Hybrid Outcome Classifier:</strong> Deterministic policy rules first, optional LLM evaluation for ambiguous cases, and a human review queue for low-confidence items.</li>
-        <li><strong>Activity-Based Costing:</strong> Deterministic <code>Decimal</code> ledger multiplying usage quantities (tokens, API calls, compute seconds, human hours) by policy rates with full line-item provenance.</li>
+        <li><strong>Hybrid Classifier:</strong> Classifies <code>success</code>, <code>wrong</code>, <code>looped</code>, <code>errored</code>, and <code>no_answer</code> from raw evidence (HTTP status, timeouts, repeated queries, misrouting, abandonment), optional LLM fallback, and human review.</li>
+        <li><strong>Shared Infrastructure Allocation:</strong> Direct usage (tokens, API calls, human hours) is <strong>measured</strong>; shared platform/infra overhead is <strong>allocated</strong> per transaction via policy drivers (<code>shared_overhead_per_tx</code>) and reconciled separately from <strong>estimated</strong> costs.</li>
       </ul>
     </div>
     <div class="box">
-      <strong>3) Financial Value &amp; ROI Engine</strong>
+      <strong>3) Immutable Versioning, Value &amp; ROI Engine</strong>
       <ul>
-        <li>Maps each classified outcome (<code>success</code>, <code>wrong</code>, <code>looped</code>, <code>errored</code>, <code>no_answer</code>) to a configured signed business value or penalty.</li>
-        <li>Stores append-only evaluation records linked to the exact immutable policy version used.</li>
+        <li>Maps outcomes to configured signed values/penalties and preserves historical evaluations tied to their exact policy version.</li>
+        <li>Appends new evaluation records on review without double-counting costs in aggregations.</li>
       </ul>
-      <strong>4) Decision &amp; Optimization Engine</strong>
+      <strong>4) Leakage Detection &amp; What-If Simulator</strong>
       <ul>
         <li><strong>Leakage Detector:</strong> Clusters recurring non-success transactions and ranks them by cumulative net loss.</li>
-        <li><strong>What-If Simulator:</strong> Models projected monthly/annual savings (e.g., caching, loop circuit breakers, model routing) before deployment.</li>
+        <li><strong>What-If Simulator:</strong> Models projected savings (caching, loop circuit breakers, routing) while labeling actual savings as <em>"Not measured — simulation only."</em></li>
       </ul>
     </div>
   </div>
 
-  <h2>3. Financial Calculation Contract &amp; Example</h2>
+  <h2>3. Financial Calculation Contract &amp; Multi-Industry Example</h2>
   <div class="formula">
-    Total Cost = Infrastructure + Labour + Overhead &nbsp;|&nbsp; Net Return = Signed Business Value − Total Cost &nbsp;|&nbsp; ROI (%) = (Net Return / Total Cost) × 100
+    Total Cost = Infra + Labour + Other &nbsp;|&nbsp; Net Return = Signed Business Value − Total Cost &nbsp;|&nbsp; ROI (%) = (Net Return / Total Cost) × 100
   </div>
   <p>
-    Zero-cost transactions report ROI as <em>undefined</em> (no division by zero). Aggregate ROI is computed as <code>sum(Net Return) / sum(Total Cost) × 100</code> rather than averaging percentages.
+    Zero-cost transactions report ROI as <em>undefined</em> (no division by zero). Aggregate ROI is computed across <strong>journey, channel, team, and time period</strong> as <code>sum(Net Return) / sum(Total Cost) × 100</code>, never an average of percentages.
   </p>
   <table>
     <thead>
       <tr>
-        <th>Transaction Scenario (Chatbot)</th>
+        <th>Industry &amp; Raw Evidence Scenario</th>
         <th>Outcome</th>
-        <th>Infra + Labour Cost</th>
-        <th>Business Value / Penalty</th>
+        <th>Cost (Basis)</th>
+        <th>Business Value</th>
         <th>Net Return</th>
         <th>ROI (%)</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td>Order query resolved on first turn</td>
+        <td><strong>Chatbot:</strong> Order query (HTTP 200, resolved)</td>
         <td><strong>success</strong></td>
-        <td>$1.00</td>
+        <td>$0.03 (measured + allocated)</td>
         <td>+$20.00</td>
-        <td>+$19.00</td>
-        <td>+1,900%</td>
+        <td>+$19.97</td>
+        <td>+66,567%</td>
       </tr>
       <tr>
-        <td>Outdated policy answer given</td>
-        <td><strong>wrong</strong></td>
-        <td>$1.00</td>
-        <td>-$5.00</td>
-        <td>-$6.00</td>
-        <td>-600%</td>
-      </tr>
-      <tr>
-        <td>Repeated question + retries + escalation</td>
+        <td><strong>Chatbot:</strong> 3x repeated refund query + escalation</td>
         <td><strong>looped</strong></td>
-        <td>$2.00</td>
+        <td>$2.34 (measured + estimated + alloc.)</td>
         <td>-$10.00</td>
-        <td>-$12.00</td>
-        <td>-600%</td>
+        <td>-$12.34</td>
+        <td>-527%</td>
       </tr>
       <tr>
-        <td>Upstream API 504 timeout</td>
+        <td><strong>Insurance:</strong> Misrouted auto claim to property queue</td>
+        <td><strong>wrong</strong></td>
+        <td>$11.00 (measured + allocated)</td>
+        <td>-$45.00</td>
+        <td>-$56.00</td>
+        <td>-509%</td>
+      </tr>
+      <tr>
+        <td><strong>Healthcare:</strong> Prior auth API timeout (145s &gt; 90s)</td>
         <td><strong>errored</strong></td>
-        <td>$1.00</td>
-        <td>-$3.00</td>
-        <td>-$4.00</td>
-        <td>-400%</td>
+        <td>$3.12 (measured + allocated)</td>
+        <td>-$20.00</td>
+        <td>-$23.12</td>
+        <td>-741%</td>
       </tr>
       <tr>
-        <td>Unanswered / abandoned query</td>
+        <td><strong>Chatbot:</strong> Abandoned query (no response event)</td>
         <td><strong>no_answer</strong></td>
-        <td>$1.00</td>
+        <td>$0.03 (measured + allocated)</td>
         <td>-$2.00</td>
-        <td>-$3.00</td>
-        <td>-300%</td>
+        <td>-$2.03</td>
+        <td>-6,767%</td>
       </tr>
     </tbody>
   </table>
 
-  <h2>4. Configuration-Driven Stack &amp; Enterprise Safeguards</h2>
+  <h2>4. Implementation Stack &amp; Governance</h2>
   <p>
-    <strong>Stack:</strong> Next.js (TypeScript, Tailwind) frontend + Python FastAPI modular monolith + SQLAlchemy (SQLite/PostgreSQL) + Pydantic schema validation + Pytest deterministic suite. <strong>Safeguards:</strong> Immutable policy versioning, append-only evaluation audit trail, decimal currency precision, and human-approval guardrails for consequential actions.
+    <strong>Stack:</strong> Next.js (TypeScript, Tailwind) UI + Python FastAPI modular monolith + SQLAlchemy (SQLite/PostgreSQL) + Pydantic policy validation + Pytest suite. <strong>Governance:</strong> Tenant isolation, immutable policy versions, append-only audit trail, and human-approval guardrails for consequential actions.
   </p>
 
   <footer>
