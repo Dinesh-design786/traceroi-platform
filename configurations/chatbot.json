@@ -1,0 +1,42 @@
+{
+  "industry": "chatbot",
+  "version": "1.0.0",
+  "currency": "USD",
+  "transaction_types": [
+    "customer_support",
+    "order_query",
+    "refund_request"
+  ],
+  "outcome_values": {
+    "success": 20,
+    "wrong": -5,
+    "looped": -10,
+    "errored": -3,
+    "no_answer": -2
+  },
+  "cost_drivers": {
+    "input_token": 0.000001,
+    "output_token": 0.000002,
+    "human_hour": 15,
+    "api_request": 0.01,
+    "compute_second": 0.005
+  },
+  "driver_categories": {
+    "human_hour": "labour",
+    "input_token": "infrastructure",
+    "output_token": "infrastructure",
+    "api_request": "infrastructure",
+    "compute_second": "infrastructure"
+  },
+  "shared_overhead_per_tx": 0.02,
+  "rules": {
+    "max_repeated_responses": 2,
+    "timeout_seconds": 60,
+    "min_confidence_for_auto": 0.75
+  },
+  "guardrails": {
+    "max_transaction_cost": 5,
+    "human_approval_required": true,
+    "protect_safety_critical": true
+  }
+}

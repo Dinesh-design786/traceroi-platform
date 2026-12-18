@@ -1,0 +1,4 @@
+transaction_id,journey_id,industry,transaction_type,channel,team,idempotency_key,event_type,actor_type,usage_json,payload_json
+tx_csv_901,jrn_csv_901,chatbot,order_query,web_chat,support_ai,csv_901_e1,user_message,customer,"{}","{""query"": ""Track package 991""}"
+tx_csv_901,jrn_csv_901,chatbot,order_query,web_chat,support_ai,csv_901_e2,ai_response,ai,"{""input_token"": 500, ""output_token"": 150, ""api_request"": 1}","{""outcome_hint"": ""resolved""}"
+tx_csv_902,jrn_csv_902,supply_chain,shipment_dispatch,edi_gateway,logistics_ops,csv_902_e1,fulfillment,system,"{""api_request"": 5, ""human_hour"": 0.25}","{""outcome_hint"": ""completed""}"

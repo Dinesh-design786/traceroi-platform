@@ -1,0 +1,38 @@
+{
+  "industry": "ecommerce",
+  "version": "1.0.0",
+  "currency": "USD",
+  "transaction_types": [
+    "add_to_cart",
+    "checkout",
+    "order_return"
+  ],
+  "outcome_values": {
+    "success": 25,
+    "wrong": -8,
+    "looped": -6,
+    "errored": -12,
+    "no_answer": -3
+  },
+  "cost_drivers": {
+    "api_request": 0.015,
+    "compute_second": 0.01,
+    "human_hour": 18,
+    "input_token": 0.000001,
+    "output_token": 0.000002
+  },
+  "driver_categories": {
+    "human_hour": "labour"
+  },
+  "shared_overhead_per_tx": 0.05,
+  "rules": {
+    "max_repeated_responses": 3,
+    "timeout_seconds": 30,
+    "min_confidence_for_auto": 0.8
+  },
+  "guardrails": {
+    "max_transaction_cost": 10,
+    "human_approval_required": true,
+    "protect_safety_critical": true
+  }
+}

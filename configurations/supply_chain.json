@@ -1,0 +1,36 @@
+{
+  "industry": "supply_chain",
+  "version": "1.0.0",
+  "currency": "USD",
+  "transaction_types": [
+    "shipment_dispatch",
+    "inventory_reconciliation",
+    "carrier_exception"
+  ],
+  "outcome_values": {
+    "success": 50,
+    "wrong": -35,
+    "looped": -20,
+    "errored": -25,
+    "no_answer": -12
+  },
+  "cost_drivers": {
+    "human_hour": 28,
+    "api_request": 0.03,
+    "compute_second": 0.015
+  },
+  "driver_categories": {
+    "human_hour": "labour"
+  },
+  "shared_overhead_per_tx": 0.2,
+  "rules": {
+    "max_repeated_responses": 2,
+    "timeout_seconds": 120,
+    "min_confidence_for_auto": 0.8
+  },
+  "guardrails": {
+    "max_transaction_cost": 25,
+    "human_approval_required": true,
+    "protect_safety_critical": true
+  }
+}

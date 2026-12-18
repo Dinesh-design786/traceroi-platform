@@ -1,0 +1,37 @@
+{
+  "industry": "healthcare",
+  "version": "1.0.0",
+  "currency": "USD",
+  "transaction_types": [
+    "appointment_scheduling",
+    "patient_triage",
+    "prior_authorization"
+  ],
+  "outcome_values": {
+    "success": 40,
+    "wrong": -60,
+    "looped": -18,
+    "errored": -20,
+    "no_answer": -15
+  },
+  "cost_drivers": {
+    "clinician_hour": 55,
+    "api_request": 0.02,
+    "input_token": 0.000002,
+    "output_token": 0.000004
+  },
+  "driver_categories": {
+    "clinician_hour": "labour"
+  },
+  "shared_overhead_per_tx": 0.25,
+  "rules": {
+    "max_repeated_responses": 2,
+    "timeout_seconds": 90,
+    "min_confidence_for_auto": 0.9
+  },
+  "guardrails": {
+    "max_transaction_cost": 40,
+    "human_approval_required": true,
+    "protect_safety_critical": true
+  }
+}
